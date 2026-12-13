@@ -1,7 +1,7 @@
 // Cache hors ligne : l'app s'ouvre tout de suite depuis le cache,
 // et se met à jour en arrière-plan quand le réseau est disponible.
 // Change CACHE ('budget-v2', etc.) à chaque nouvelle version publiée.
-const CACHE = 'budget-v1';
+const CACHE = 'budget-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

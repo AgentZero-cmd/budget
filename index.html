@@ -456,6 +456,7 @@ function sheetEditCycle() {
     <label class="check"><input type="checkbox" id="eNeg" ${c.carry < 0 ? 'checked' : ''}> Le compte était à découvert</label>
     <label class="field-label">Date de début<input class="field" type="date" id="eDate" value="${c.start}"></label>
     <button class="btn secondary" id="eFix">Remettre les dépenses fixes actuelles (${money(sum(S.fixed.map(f => f.amount)))})</button>
+    ${c.fixed.length ? '<button class="btn secondary" id="eNoFix">Retirer les dépenses fixes de ce cycle (déjà prélevées)</button>' : ''}
     <p class="hint">Le cycle utilise les dépenses fixes telles qu'elles étaient au jour de paie (${money(totals(c).fixed)}).</p>
     <button class="btn primary" id="eSave">Enregistrer</button>
     <button class="btn ghost" id="eCancel">Annuler</button>`);
@@ -463,6 +464,11 @@ function sheetEditCycle() {
   $('#eFix').onclick = () => {
     c.fixed = S.fixed.map(f => ({ name: f.name, amount: f.amount, catId: f.catId }));
     save(); closeSheet(); render(); toast('Dépenses fixes mises à jour');
+  };
+  const nf2 = $('#eNoFix');
+  if (nf2) nf2.onclick = () => {
+    if (!confirm("Ne plus déduire les dépenses fixes pour ce cycle ?\n\nUtile si elles ont déjà été prélevées avant de commencer à utiliser l'app. Elles seront de nouveau déduites au prochain jour de paie.")) return;
+    c.fixed = []; save(); closeSheet(); render(); toast('Dépenses fixes retirées de ce cycle');
   };
   $('#eSave').onclick = () => {
     const sal = parseCents($('#eSal').value), car = parseCents($('#eCar').value);
@@ -557,7 +563,7 @@ function viewSettings() {
     <section class="card"><p class="hint" style="margin:12px 0">Tes données restent uniquement sur ce téléphone. Supprimer l'icône de l'app les supprime aussi : exporte une sauvegarde de temps en temps (dans Fichiers ou iCloud Drive).<br><br>Dernière sauvegarde : <b>${lb ? fmtDateLong(lb) : 'jamais'}</b></p></section>
     <button class="btn primary" id="exportBtn">Exporter une sauvegarde</button>
     <button class="btn secondary" id="importBtn">Restaurer une sauvegarde</button>
-    <p class="hint center" style="margin-top:20px">Budget · version 1.0</p>`;
+    <p class="hint center" style="margin-top:20px">Budget · version 1.1</p>`;
   $$('[data-fixed]').forEach(li => li.onclick = () => sheetFixed(S.fixed.find(f => f.id === li.dataset.fixed)));
   $('#addFixed').onclick = () => sheetFixed();
   $$('[data-catedit]').forEach(li => li.onclick = () => sheetCategory(cat(li.dataset.catedit)));

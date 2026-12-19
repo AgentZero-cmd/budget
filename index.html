@@ -664,10 +664,30 @@ $('#importFile').onchange = async e => {
 
 /* ============ Démarrage ============ */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Si une nouvelle version du service worker prend la main alors que l'app
+  // était déjà contrôlée, on recharge une fois : évite les pages blanches
+  // « coincées » après une mise à jour sur iOS.
+  const hadController = !!navigator.serviceWorker.controller;
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 const VIEWS = { home: viewHome, history: viewHistory, breakdown: viewBreakdown, settings: viewSettings };
-render();
+// Filet de sécurité : si l'affichage échoue (données corrompues, etc.),
+// on montre un message de secours au lieu d'une page blanche.
+try {
+  render();
+} catch (err) {
+  console.error(err);
+  $('#view').innerHTML = `<section class="card empty"><div class="emo">⚠️</div>
+    <h2>Un souci d'affichage</h2>
+    <p>L'app n'a pas réussi à afficher tes données. Elles ne sont pas perdues.</p>
+    <button class="btn secondary" onclick="location.reload()">Recharger l'app</button></section>`;
+}
 </script>
 </body>
 </html>

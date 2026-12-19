@@ -1,11 +1,18 @@
-// Cache hors ligne : l'app s'ouvre tout de suite depuis le cache,
-// et se met à jour en arrière-plan quand le réseau est disponible.
-// Change CACHE ('budget-v2', etc.) à chaque nouvelle version publiée.
-const CACHE = 'budget-v3';
+// Cache hors ligne.
+// Stratégie : RÉSEAU D'ABORD pour la page (toujours à jour quand il y a du réseau,
+// cache seulement en secours hors ligne) + CACHE D'ABORD pour les icônes/manifest.
+// Évite les pages blanches « coincées » après une mise à jour.
+// Change CACHE ('budget-v4', 'budget-v5', …) à chaque nouvelle version publiée.
+const CACHE = 'budget-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // Promise.allSettled : un asset manquant ne bloque plus l'installation.
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.allSettled(ASSETS.map(a => c.add(a))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -17,12 +24,34 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+
+  const isNav = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
+
+  if (isNav) {
+    // Réseau d'abord : on récupère toujours la dernière page si possible.
+    e.respondWith(
+      fetch(req)
+        .then(res => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('./index.html', { ignoreSearch: true })
+          .then(r => r || caches.match('./', { ignoreSearch: true })))
+    );
+    return;
+  }
+
+  // Autres ressources (icônes, manifest) : cache d'abord, mise à jour en arrière-plan.
   e.respondWith(
     caches.open(CACHE).then(async cache => {
-      const cached = await cache.match(e.request, { ignoreSearch: true });
-      const network = fetch(e.request)
-        .then(res => { if (res.ok) cache.put(e.request, res.clone()); return res; })
+      const cached = await cache.match(req, { ignoreSearch: true });
+      const network = fetch(req)
+        .then(res => { if (res.ok) cache.put(req, res.clone()); return res; })
         .catch(() => cached);
       return cached || network;
     })
